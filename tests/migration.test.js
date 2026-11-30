@@ -137,7 +137,7 @@ test("progress of a previous day is cleared, settings and history are kept", () 
 
 test("v2.1.5 Arnold progress survives the One-Bell migration", () => {
   const saved = prepareState(clone(v215Arnold), workouts, "2026-10-17");
-  assert.equal(saved.schemaVersion, 2);
+  assert.equal(saved.schemaVersion, 3);
   assert.equal(saved.sessions.arnold.setProgress[0], 2);
   assert.equal(saved.sessions.arnold.values[0], 14);
   assert.equal(saved.sessions.arnold.sets[0], 4);

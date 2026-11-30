@@ -46,6 +46,9 @@ public class ReleaseUpgradeTest {
                     click(FIRST_SET);
                     assertSavedProgress(3);
                     saveDumbbellWeight();
+                    click("[data-side-set='2'][data-side='left']");
+                    verifySetHistory();
+                    verifyOfflineTimer();
                     assertDumbbellWeight();
                     awaitNativeMirror();
                     // Finish instrumentation only after WebView has had time to flush its
@@ -55,6 +58,7 @@ public class ReleaseUpgradeTest {
                 case "restart":
                     assertSavedProgress(3);
                     assertDumbbellWeight();
+                    verifySetHistory();
                     break;
                 case "health":
                     assertSavedProgress(3);
@@ -66,6 +70,32 @@ public class ReleaseUpgradeTest {
         } finally {
             instrumentation.runOnMainSync(activity::finish);
         }
+    }
+
+    private void verifySetHistory() throws Exception {
+        evaluate("document.getElementById('workoutHistory').open = true");
+        waitFor("document.querySelectorAll('#historyList time').length === 2");
+        assertEquals("true", evaluate("""
+            (() => {
+              const saved = JSON.parse(localStorage.getItem('soloState'));
+              const entry = saved.workoutHistory[0];
+              return saved.workoutHistory.length === 1 && entry.mode === 'arnold' &&
+                entry.day === saved.sessionDate &&
+                entry.sets[0].number === 3 && entry.sets[0].kg === 32 &&
+                entry.sets[0].amount === 11 && entry.sets[1].side === 'left' &&
+                saved.sessions.arnold.sideProgress[2].left === 1 &&
+                saved.sessions.arnold.sideProgress[2].right === 0 &&
+                entry.sets.every(set => /^\\d{2}:\\d{2}:\\d{2}$/.test(set.clock) &&
+                  Number.isFinite(Date.parse(set.timestamp)));
+            })()
+            """));
+    }
+
+    private void verifyOfflineTimer() throws Exception {
+        click("[data-rest-timer='0']");
+        assertEquals("true", evaluate("!document.getElementById('workoutCountdown').hidden"));
+        click("#closeCountdown");
+        assertEquals("true", evaluate("document.getElementById('workoutCountdown').hidden"));
     }
 
     private void saveDumbbellWeight() throws Exception {

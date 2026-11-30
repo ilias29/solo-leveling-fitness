@@ -47,3 +47,9 @@ export const v215Arnold = {
   questDays: ["2026-10-17"], lastXpDate: { arnold: "2026-10-17" },
   sessions: { arnold: { done: [], values: { 0: 14 }, sets: { 0: 4 }, setProgress: { 0: 2 } } }
 };
+
+export const v217Workout = {
+  schemaVersion: 2, xp: 75, activeMode: "arnoldOneBell", sessionDate: "2026-10-17",
+  questDays: ["2026-10-16"], lastXpDate: { arnold: "2026-10-16" },
+  sessions: { arnoldOneBell: { values: { 2: 9 }, weights: { 2: 12.5 }, sets: { 2: 3 }, setProgress: { 2: 1 } } }
+};

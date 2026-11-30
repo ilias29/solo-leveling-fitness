@@ -1,7 +1,7 @@
 import { MAX_HP } from "../logic/hp.js";
 import { isDayKey } from "../logic/dates.js";
 
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 // Workout days that must always remain in the history.
 export const SEED_DAYS = ["2026-10-14", "2026-10-15", "2026-10-16"];
@@ -43,6 +43,11 @@ const steps = {
   // v1 -> v2: One-Bell starts independently from Basic 5.
   2(state) {
     if (!isObj(state.sessions.arnoldOneBell)) state.sessions.arnoldOneBell = { done: [], values: {} };
+  },
+  // v2 -> v3: older quest dates remain in questDays; there are no per-set details to recover.
+  3(state) {
+    state.workoutHistory = Array.isArray(state.workoutHistory) ? state.workoutHistory : [];
+    state.restSeconds ??= 60;
   }
 };
 

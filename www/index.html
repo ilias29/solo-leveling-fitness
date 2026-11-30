@@ -176,6 +176,23 @@ body{background:
 .health-panel dl div{display:flex;justify-content:space-between;gap:10px;padding:6px 0}
 .health-panel dd{margin:0;text-align:right;color:#cfe8ff}
 .health-panel .backup-btn[hidden]{display:none}
+
+.workout-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.workout-actions button,#workoutCountdown button{min-height:44px;padding-inline:12px}
+#workoutHistory summary{cursor:pointer;color:#cfe8ff}
+#historyList{margin-top:10px;font-size:13px;overflow-wrap:anywhere}
+#historyList details{padding:10px 0;border-bottom:1px solid var(--line)}
+#historyList ul{padding-inline-start:24px;line-height:1.55}
+#historyList li{margin-block:5px}
+#historyMore{margin-top:10px}
+#historyMore[hidden],#workoutCountdown[hidden]{display:none}
+#workoutCountdown{position:fixed;z-index:20;inset:auto 0 0;margin:auto;max-width:640px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:#0b1528;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+#workoutCountdown strong{flex:1 1 55%;min-width:0;overflow-wrap:anywhere}
+#workoutCountdown [role=timer]{font-variant-numeric:tabular-nums;font-size:24px;color:var(--good)}
+#workoutCountdown [role=status]{font-size:13px}
+body:has(#workoutCountdown:not([hidden])) main{padding-bottom:160px}
+.timer-setting{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:12px 0;font-size:13px}
+.timer-setting input{width:75px}
 </style></head>
 <body><main class="app">
 <div class="top"><div class="sys">SYSTEM</div><div class="top-right"><div class="rank">RANK E</div><button class="settings-btn" id="settingsBtn" aria-label="Ρυθμίσεις">⚙</button></div></div>
@@ -195,6 +212,9 @@ body{background:
 <button class="backup-btn" id="healthAccess" type="button">Σύνδεση με Health Connect</button>
 </section>
 
+<details class="card" id="workoutHistory"><summary>Ιστορικό προπονήσεων και σετ</summary>
+<div id="historyList"></div><button class="backup-btn" id="historyMore" type="button" hidden>Περισσότερες προπονήσεις</button>
+</details>
 <div class="modebar"><button class="mode active" data-mode="kb">⚔ FULL BODY</button><button class="mode" data-mode="arnold">ARNOLD · BASIC 5</button><button class="mode wall" data-mode="wall">▥ WALL</button><button class="mode stretch" data-mode="stretch">◌ STRETCHING</button></div>
 <div class="arnold-versions" id="arnoldVersions" role="group" aria-label="Εκδοχή Arnold" hidden>
 <button type="button" class="mode" data-arnold-version="arnold">BASIC 5</button>
@@ -204,6 +224,7 @@ body{background:
 <button class="primary" id="complete">COMPLETE QUEST · +50 XP</button>
 <button class="reset" id="reset">Reset σημερινών sets</button><button class="primary" id="install" style="display:none;background:linear-gradient(90deg,#18a67d,#287bd7)">INSTALL APP</button><div class="notice" id="notice"></div>
 <details class="card backup" id="backup"><summary>⚙ ΡΥΘΜΙΣΕΙΣ · BACKUP &amp; RESTORE</summary>
+<label class="timer-setting" for="restSeconds">Διάλειμμα (δευτερόλεπτα) <input class="repinput" id="restSeconds" type="number" min="5" max="600" step="1" value="60"></label>
 <p class="backup-help">EXPORT: αντίγραφο όλων των δεδομένων (XP, HP, ιστορικό, ρυθμίσεις). IMPORT: επικόλληση backup ή επιλογή αρχείου. Πριν από κάθε Import κρατιέται αντίγραφο των τωρινών δεδομένων.</p>
 <div class="backup-actions"><button class="backup-btn" id="exportBtn">EXPORT</button><button class="backup-btn" id="copyBtn">ΑΝΤΙΓΡΑΦΗ</button><button class="backup-btn" id="downloadBtn">ΛΗΨΗ ΑΡΧΕΙΟΥ</button></div>
 <textarea id="backupText" class="backup-text" rows="6" spellcheck="false" placeholder="Εδώ εμφανίζεται το backup ή επικολλάς backup για Import"></textarea>
@@ -212,4 +233,10 @@ body{background:
 <div class="app-version" id="appVersion"></div>
 </details>
 </main>
+<aside id="workoutCountdown" aria-label="Χρονόμετρο" hidden>
+<strong></strong><span role="timer"></span>
+<button class="backup-btn" id="pauseCountdown" type="button">Παύση</button>
+<button class="backup-btn" id="closeCountdown" type="button">Κλείσιμο</button>
+<span role="status"></span>
+</aside>
 <script type="module" src="./src/ui/app.js"></script></body></html>

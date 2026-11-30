@@ -8,6 +8,8 @@ import * as S from "../state/state.js";
 import { loadRaw, saveState, backupBeforeImport, CORRUPT_KEY, PRE_IMPORT_KEY } from "../storage/storage.js";
 import { buildExport, parseImport, summarize } from "../backup/backup.js";
 import { isNative as nativePlatform, restoreFromNative, mirrorToNative, shareText } from "../storage/native.js";
+import { recordSets, finishWorkout } from "../logic/workout-history.js";
+import { initHistory, initCountdown, SIDE_LABELS } from "./workout-tools.js";
 import { initHealthConnect } from "./health-connect.js";
 
 initHealthConnect();
@@ -17,6 +19,11 @@ const store=window.localStorage;
 const restored=await restoreFromNative(store);
 const loaded=loadRaw(store);
 let state=S.prepareState(loaded.data,workouts,todayKey());
+const showHistory=initHistory(document.getElementById("workoutHistory"),
+ Object.fromEntries(Object.entries(workouts).map(([mode, workout]) => [mode, workout.title])));
+const startCountdown=initCountdown(document.getElementById("workoutCountdown"));
+const restInput=document.getElementById("restSeconds");
+restInput.onchange=()=>{state.restSeconds=S.restDuration(restInput.value);save();render()};
 const allowedWeights=S.ALLOWED_WEIGHTS,allowedSets=S.ALLOWED_SETS;
 
 function save(){if(!saveState(store,state))notice("ΣΦΑΛΜΑ ΑΠΟΘΗΚΕΥΣΗΣ");mirrorToNative(JSON.stringify(state))}
@@ -34,18 +41,27 @@ function setWeight(i,v){
 function setCount(i){return S.setCount(session(),item(i),i)}
 function setProgress(i){return S.setProgress(session(),item(i),i)}
 function setSetCount(i,v){S.changeSetCount(session(),item(i),i,v);save();render()}
-function advanceSet(i){
- const s=session();
+function advanceSet(i,side){
+ const date=new Date();
+ refreshDay(todayKey(date));
+ const s=session(),e=item(i);
  if(s.done.includes(i)){
    if(!confirm("Μηδενισμός προόδου για «"+selectedExercise(i,item(i)).name+"»;"))return;
    S.resetExercise(s,i);
- }else S.advanceSet(s,item(i),i);
+ }else{
+   const sides=S.advanceSet(s,e,i,side);
+   const units={"ΧΡΟΝΟΣ":"δλ.","ΜΕΤΡΑ":"μ.","ΒΗΜΑΤΑ":"βήματα"};
+   recordSets(state,s,sides.map(key=>({
+     exercise:e.name, side:key, number:key ? S.sideCount(s,i,key) : setProgress(i),
+     amount:val(i), unit:units[e.control] ?? "επαν.", kg:S.usesWeight(e) ? S.weight(s,i) : null
+   })),date);
+ }
  save();render()
 }
 function selectedExercise(i,base){return base}
 // New calendar day: clear set progress and apply the inactivity HP rule.
-function refreshDay(){
- const today=todayKey(),reset=S.resetDailyProgress(state,workouts,today),hpChanged=applyHpDecay(state,today);
+function refreshDay(today=todayKey()){
+ const reset=S.resetDailyProgress(state,workouts,today),hpChanged=applyHpDecay(state,today);
  if(reset||hpChanged){save();render()}
 }
 function cls(t,k){return t.includes(k)?"muscle active":"muscle"}
@@ -127,8 +143,19 @@ function weightPicker(e, i, wt) {
   ${presets ? `<div class="weight-presets">${presets}</div>` : ""}
  </div>`;
 }
+function setControls(e,s,i,target,progress){
+ const sides=S.usesSides(e) ? S.SIDES.map(side=>{
+   const count=S.sideCount(s,i,side);
+   return `<button class="backup-btn" type="button" data-side-set="${i}" data-side="${side}" ${count>=target ? "disabled" : ""}>${SIDE_LABELS[side]} ${count}/${target}</button>`;
+ }).join("") : "";
+ const exerciseTimer=e.control==="ΧΡΟΝΟΣ" ? `<button class="backup-btn" type="button" data-exercise-timer="${i}">Χρονόμετρο · ${val(i)} δλ.</button>` : "";
+ return `<div class="set-progress-note">Ολοκλήρωση: ${progress} / ${target} σετ${sides ? " και στις δύο πλευρές" : ""}</div>
+ ${sides ? `<div class="workout-actions">${sides}</div>` : ""}
+ <div class="workout-actions">${exerciseTimer}<button class="backup-btn" type="button" data-rest-timer="${i}">Διάλειμμα · ${state.restSeconds} δλ.</button></div>`;
+}
 function render(){
  const w=current(),s=session(),list=document.getElementById("list");
+ restInput.value=state.restSeconds;showHistory(state);
  document.getElementById("questTitle").textContent=w.title;
  document.getElementById("questMeta").textContent=w.meta;
  const today=todayKey(),weekDays=daysThisWeek(state.questDays,today);
@@ -149,21 +176,25 @@ function render(){
  w.items.forEach((base,i)=>{
   const e=selectedExercise(i,base);
   const v=val(i),wt=S.usesWeight(e)?S.weight(s,i):null,sc=setCount(i),sp=setProgress(i),d=document.createElement("div");d.className="exercise "+(s.done.includes(i)?"done":"");
+  const checkLabel=S.usesSides(e)&&!s.done.includes(i) ? ' aria-label="Καταγραφή σετ και στις δύο πλευρές" title="Καταγραφή σετ και στις δύο πλευρές"' : "";
   const shownLoad=wt===null?e.load:String(wt).replace(".", ",")+" kg";
-  d.innerHTML='<div class="ex-head"><div><h3>'+(i+1)+'. '+e.name+'</h3><span class="dose">'+shownLoad+' · '+sc+' × '+v+e.suffix+'</span></div><button class="check" data-check="'+i+'">'+(s.done.includes(i)?("✓ "+sp+"/"+sc):("SET "+sp+"/"+sc))+'</button></div>'+
+  d.innerHTML='<div class="ex-head"><div><h3>'+(i+1)+'. '+e.name+'</h3><span class="dose">'+shownLoad+' · '+sc+' × '+v+e.suffix+'</span></div><button class="check" data-check="'+i+'"'+checkLabel+'>'+(s.done.includes(i)?("✓ "+sp+"/"+sc):("SET "+sp+"/"+sc))+'</button></div>'+
   (wt!==null?weightPicker(e,i,wt):"")+
   exerciseVisual(state.activeMode,i,e)+
   '<div class="tags"><span class="tags-label">Δουλεύουν κυρίως:</span>'+e.muscles.map(m=>'<span class="tag">'+m+'</span>').join("")+'</div>'+
   '<div class="control-panel">'+
 
   '<div class="repbox"><span>'+e.control+'</span><button class="repbtn" data-minus="'+i+'">−</button><input class="repinput" data-input="'+i+'" type="number" min="1" value="'+v+'"><button class="repbtn" data-plus="'+i+'">+</button></div>'+
-  '<div class="set-picker"><span>ΦΟΡΕΣ</span>'+allowedSets.map(x=>'<button class="set-chip '+(x===sc?'active':'')+'" data-sets="'+i+'" data-value="'+x+'">'+x+'</button>').join("")+'</div><div class="set-progress-note">Ολοκλήρωση: '+sp+' / '+sc+' σετ</div>'+
+  '<div class="set-picker"><span>ΦΟΡΕΣ</span>'+allowedSets.map(x=>'<button class="set-chip '+(x===sc?'active':'')+'" data-sets="'+i+'" data-value="'+x+'">'+x+'</button>').join("")+'</div>'+setControls(e,s,i,sc,sp)+
   '</div>'+
   (state.activeMode==='wall'?'<div class="mapTitle">MUSCLE MAP</div><div class="mapWrap"><div class="legend"><b>Πράσινο</b> = τι δουλεύει περισσότερο</div>'+muscleMap(e.targets)+'</div>':'')+
   '<div class="details"><div><b>Εκτέλεση:</b> '+e.cue+'</div><div><b>Να νιώθεις:</b> '+e.feel+'</div><div><b>Κύριο λάθος:</b> '+e.mistake+'</div></div>';
   list.appendChild(d)
  });
  document.querySelectorAll("[data-check]").forEach(b=>b.onclick=()=>advanceSet(+b.dataset.check));
+ document.querySelectorAll("[data-side-set]").forEach(b=>b.onclick=()=>advanceSet(+b.dataset.sideSet,b.dataset.side));
+ document.querySelectorAll("[data-exercise-timer]").forEach(b=>b.onclick=()=>{const i=+b.dataset.exerciseTimer;startCountdown(item(i).name,val(i))});
+ document.querySelectorAll("[data-rest-timer]").forEach(b=>b.onclick=()=>startCountdown("Διάλειμμα · "+item(+b.dataset.restTimer).name,state.restSeconds));
  document.querySelectorAll("[data-minus]").forEach(b=>b.onclick=()=>{let i=+b.dataset.minus;setVal(i,val(i)-current().items[i].step)});
  document.querySelectorAll("[data-plus]").forEach(b=>b.onclick=()=>{let i=+b.dataset.plus;setVal(i,val(i)+current().items[i].step)});
  document.querySelectorAll("[data-input]").forEach(x=>x.onchange=()=>setVal(+x.dataset.input,x.value));
@@ -186,11 +217,12 @@ function render(){
 }
 document.querySelectorAll("[data-mode], [data-arnold-version]").forEach(b=>b.onclick=()=>{state.activeMode=b.dataset.arnoldVersion ?? b.dataset.mode;save();notice("");render()});
 document.getElementById("complete").onclick=()=>{
- refreshDay();
- const w=current(),s=session(),today=todayKey();
+ const date=new Date(),today=todayKey(date);
+ refreshDay(today);
+ const w=current(),s=session();
  if(s.done.length<w.items.length){notice("QUEST INCOMPLETE");return}
  const gained=awardQuestXp(state,w.xpMode ?? state.activeMode,w.xp,today);
- recordWorkoutDay(state,today);S.clearProgress(s);save();render();
+ finishWorkout(state,s,date);recordWorkoutDay(state,today);S.clearProgress(s);save();render();
  notice((gained?"QUEST COMPLETE · +"+gained+" XP":"QUEST COMPLETE · XP ΗΔΗ ΣΗΜΕΡΑ")+" · STREAK "+currentStreak(state.questDays,today));
 };
 document.getElementById("reset").onclick=()=>{if(!confirm("Μηδενισμός όλων των σημερινών sets σε αυτό το mode;"))return;S.clearProgress(session());save();render();notice("")};
@@ -245,7 +277,7 @@ downloadBtn.onclick=async()=>{
 backupText.oninput=clearPending;
 document.getElementById("importFile").onchange=async e=>{
  const f=e.target.files[0];e.target.value="";if(!f)return;
- if(f.size>2000000){clearPending();backupStatus.textContent="✗ Το αρχείο είναι πολύ μεγάλο για backup";return}
+ if(f.size>20000000){clearPending();backupStatus.textContent="✗ Το αρχείο είναι πολύ μεγάλο για backup";return}
  try{backupText.value=await f.text()}catch{clearPending();backupStatus.textContent="✗ Το αρχείο δεν διαβάζεται";return}
  checkImport();
 };
