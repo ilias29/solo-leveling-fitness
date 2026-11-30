@@ -45,6 +45,8 @@ public class ReleaseUpgradeTest {
                     verifyPhotosAndLayout();
                     click(FIRST_SET);
                     assertSavedProgress(3);
+                    saveDumbbellWeight();
+                    assertDumbbellWeight();
                     awaitNativeMirror();
                     // Finish instrumentation only after WebView has had time to flush its
                     // batched localStorage writes. The runner kills the app process at exit.
@@ -52,6 +54,7 @@ public class ReleaseUpgradeTest {
                     break;
                 case "restart":
                     assertSavedProgress(3);
+                    assertDumbbellWeight();
                     break;
                 case "health":
                     assertSavedProgress(3);
@@ -63,6 +66,22 @@ public class ReleaseUpgradeTest {
         } finally {
             instrumentation.runOnMainSync(activity::finish);
         }
+    }
+
+    private void saveDumbbellWeight() throws Exception {
+        evaluate("""
+            const form = document.querySelector('[data-weight-form="1"]');
+            form.elements.kg.value = '7,5';
+            form.requestSubmit();
+            """);
+    }
+
+    private void assertDumbbellWeight() throws Exception {
+        assertEquals("true", evaluate("""
+            JSON.parse(localStorage.getItem('soloState')).sessions.arnold.weights[1] === 7.5
+                && document.querySelector('[data-weight-form="1"] input').value === '7,5'
+                && JSON.parse(localStorage.getItem('soloState')).sessions.kb.weights[1] === 8
+            """));
     }
 
     private void verifyHealthConnect() throws Exception {

@@ -11,10 +11,17 @@ export function maxValue(item) {
   return item.maxValue ?? (item.control === "ΧΡΟΝΟΣ" ? 180 : 50);
 }
 
-export function normalizeWeight(v) {
-  const n = parseFloat(v);
-  if (!Number.isFinite(n)) return 8;
-  return ALLOWED_WEIGHTS.reduce((a, b) => Math.abs(b - n) < Math.abs(a - n) ? b : a, 8);
+export function usesWeight(item) {
+  return item.equipment === "kettlebell" || item.equipment === "dumbbell";
+}
+
+function parseWeight(value) {
+  if (typeof value === "string") {
+    value = value.trim();
+    if (!/^\d+(?:[.,]\d+)?$/.test(value)) return null;
+    value = Number(value.replace(",", "."));
+  }
+  return Number.isFinite(value) && value >= 0 ? value : null;
 }
 
 // Fills per-exercise defaults and keeps done/setProgress consistent.
@@ -29,7 +36,7 @@ export function normalizeSessions(state, workouts) {
     for (const k of ["values", "weights", "sets", "alternatives", "setProgress"]) if (!isObj(s[k])) s[k] = {};
     w.items.forEach((e, i) => {
       if (!Number.isFinite(+s.values[i])) s.values[i] = e.value;
-      if ((e.equipment === "kettlebell" || e.equipment === "dumbbell") && !Number.isFinite(+s.weights[i])) s.weights[i] = parseFloat(e.load) || 8;
+      if (usesWeight(e)) s.weights[i] = parseWeight(s.weights[i]) ?? (parseFloat(e.load) || 8);
       if (!Number.isFinite(+s.sets[i])) s.sets[i] = clampSets(e.sets);
       const target = clampSets(parseInt(s.sets[i]) || parseInt(e.sets));
       if (!Number.isFinite(+s.setProgress[i])) s.setProgress[i] = s.done.includes(i) ? target : 0;
@@ -99,9 +106,12 @@ export function changeValue(s, item, i, v) {
 }
 
 export function weight(s, i) {
-  return normalizeWeight(s.weights[i]);
+  return parseWeight(s.weights[i]) ?? 8;
 }
 
 export function changeWeight(s, i, v) {
-  s.weights[i] = ALLOWED_WEIGHTS.includes(+v) ? +v : normalizeWeight(v);
+  const kg = parseWeight(v);
+  if (kg === null) return false;
+  s.weights[i] = kg;
+  return true;
 }

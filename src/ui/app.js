@@ -26,9 +26,11 @@ function session(){return state.sessions[state.activeMode]}
 function item(i){return current().items[i]}
 function val(i){return S.value(session(),item(i),i)}
 function setVal(i,v){S.changeValue(session(),item(i),i,v);save();render()}
-function strengthMode(){return ["kb", "arnold", "arnoldOneBell"].includes(state.activeMode)}
-function weight(i){return strengthMode()?S.weight(session(),i):null}
-function setWeight(i,v){if(!strengthMode())return;S.changeWeight(session(),i,v);save();render()}
+function setWeight(i,v){
+ if(!S.usesWeight(item(i)) || !S.changeWeight(session(),i,v)) return false;
+ save();render();
+ return true;
+}
 function setCount(i){return S.setCount(session(),item(i),i)}
 function setProgress(i){return S.setProgress(session(),item(i),i)}
 function setSetCount(i,v){S.changeSetCount(session(),item(i),i,v);save();render()}
@@ -112,6 +114,19 @@ function exerciseVisual(mode, i, e) {
  if (mode === "stretch") return stretchGuide(e);
  return wallGuide(e);
 }
+function weightPicker(e, i, wt) {
+ const presets = e.equipment === "kettlebell" ? allowedWeights.map(kg =>
+   `<button type="button" class="weight-chip${kg === wt ? " active" : ""}" data-weight="${i}" data-value="${kg}" aria-pressed="${kg === wt}">${kg} KG</button>`
+ ).join("") : "";
+ return `<div class="weight-picker">
+  <form class="weight-form" data-weight-form="${i}">
+   <label for="weight-${i}">Βάρος (kg)</label>
+   <input id="weight-${i}" name="kg" type="text" inputmode="decimal" autocomplete="off" value="${String(wt).replace(".", ",")}" required>
+   <button type="submit" class="weight-chip">ΟΚ</button>
+  </form>
+  ${presets ? `<div class="weight-presets">${presets}</div>` : ""}
+ </div>`;
+}
 function render(){
  const w=current(),s=session(),list=document.getElementById("list");
  document.getElementById("questTitle").textContent=w.title;
@@ -133,16 +148,17 @@ function render(){
  list.innerHTML="";
  w.items.forEach((base,i)=>{
   const e=selectedExercise(i,base);
-  const v=val(i),wt=strengthMode()?weight(i):null,sc=setCount(i),sp=setProgress(i),d=document.createElement("div");d.className="exercise "+(s.done.includes(i)?"done":"");
-  const shownLoad=e.equipment==="dumbbell"?e.load:wt!==null?wt+" kg":e.load;
+  const v=val(i),wt=S.usesWeight(e)?S.weight(s,i):null,sc=setCount(i),sp=setProgress(i),d=document.createElement("div");d.className="exercise "+(s.done.includes(i)?"done":"");
+  const shownLoad=wt===null?e.load:String(wt).replace(".", ",")+" kg";
   d.innerHTML='<div class="ex-head"><div><h3>'+(i+1)+'. '+e.name+'</h3><span class="dose">'+shownLoad+' · '+sc+' × '+v+e.suffix+'</span></div><button class="check" data-check="'+i+'">'+(s.done.includes(i)?("✓ "+sp+"/"+sc):("SET "+sp+"/"+sc))+'</button></div>'+
+  (wt!==null?weightPicker(e,i,wt):"")+
   exerciseVisual(state.activeMode,i,e)+
   '<div class="tags"><span class="tags-label">Δουλεύουν κυρίως:</span>'+e.muscles.map(m=>'<span class="tag">'+m+'</span>').join("")+'</div>'+
   '<div class="control-panel">'+
 
   '<div class="repbox"><span>'+e.control+'</span><button class="repbtn" data-minus="'+i+'">−</button><input class="repinput" data-input="'+i+'" type="number" min="1" value="'+v+'"><button class="repbtn" data-plus="'+i+'">+</button></div>'+
   '<div class="set-picker"><span>ΦΟΡΕΣ</span>'+allowedSets.map(x=>'<button class="set-chip '+(x===sc?'active':'')+'" data-sets="'+i+'" data-value="'+x+'">'+x+'</button>').join("")+'</div><div class="set-progress-note">Ολοκλήρωση: '+sp+' / '+sc+' σετ</div>'+
-  (strengthMode()&&e.equipment!=="dumbbell"?'<div class="weight-picker"><span>ΒΑΡΟΣ</span>'+allowedWeights.map(x=>'<button class="weight-chip '+(x===wt?'active':'')+'" data-weight="'+i+'" data-value="'+x+'">'+x+' KG</button>').join("")+'</div>':'')+'</div>'+
+  '</div>'+
   (state.activeMode==='wall'?'<div class="mapTitle">MUSCLE MAP</div><div class="mapWrap"><div class="legend"><b>Πράσινο</b> = τι δουλεύει περισσότερο</div>'+muscleMap(e.targets)+'</div>':'')+
   '<div class="details"><div><b>Εκτέλεση:</b> '+e.cue+'</div><div><b>Να νιώθεις:</b> '+e.feel+'</div><div><b>Κύριο λάθος:</b> '+e.mistake+'</div></div>';
   list.appendChild(d)
@@ -153,6 +169,16 @@ function render(){
  document.querySelectorAll("[data-input]").forEach(x=>x.onchange=()=>setVal(+x.dataset.input,x.value));
  document.querySelectorAll("[data-sets]").forEach(b=>b.onclick=()=>setSetCount(+b.dataset.sets,+b.dataset.value));
  document.querySelectorAll("[data-weight]").forEach(b=>b.onclick=()=>setWeight(+b.dataset.weight,+b.dataset.value));
+ document.querySelectorAll("[data-weight-form]").forEach(form => {
+   const input = form.elements.kg;
+   input.oninput = () => input.setCustomValidity("");
+   form.onsubmit = event => {
+     event.preventDefault();
+     if (setWeight(Number(form.dataset.weightForm), input.value)) return;
+     input.setCustomValidity("Γράψε μη αρνητικό βάρος σε κιλά, π.χ. 7,5.");
+     input.reportValidity();
+   };
+ });
  const {level,rem}=levelInfo(state.xp);document.getElementById("level").textContent=level;document.getElementById("xpText").textContent=rem;document.getElementById("xpbar").style.width=(rem/XP_PER_LEVEL*100)+"%";document.getElementById("dayCount").textContent=weekDays+"/"+WEEKLY_TARGET_DAYS;
  const hp=document.getElementById("hpText"),bar=document.getElementById("hpbar"),st=document.getElementById("streakText"),note=document.getElementById("hpNote");
  if(hp)hp.textContent=state.hp;if(bar)bar.style.width=state.hp+"%";if(st)st.textContent=currentStreak(state.questDays,today);

@@ -94,7 +94,7 @@ test("kettlebell: reps, weight, sets, set progress persist after reload", async 
   await expect(c).toHaveClass(/done/);
   await expect(c.locator(".dose")).toHaveText("16 kg · 3 × 13");
   await expect(card(page, 1).locator("h3")).toHaveText("2. Dumbbell Suitcase March");
-  await expect(card(page, 1).locator(".weight-picker")).toHaveCount(0);
+  await expect(card(page, 1).locator(".weight-picker")).toHaveCount(1);
 
   await page.reload();
   await expect(c.locator("[data-input]")).toHaveValue("13");
@@ -210,8 +210,10 @@ test("seven fixed full-body exercises, correct tools and preserved set settings"
         await expect(c.locator(".weight-chip.active")).toHaveText(`${w} KG`);
       }
     } else {
-      await expect(c.locator(".weight-picker")).toHaveCount(0);
-      await expect(c.locator(".dose")).toContainText("Ρυθμιζόμενος αλτήρας");
+      const input = c.getByLabel("Βάρος (kg)");
+      await input.fill(`${i + 5},5`);
+      await input.press("Enter");
+      await expect(c.locator(".dose")).toContainText(`${i + 5},5 kg`);
     }
     await c.locator(`[data-sets="${i}"][data-value="3"]`).click();
     await c.locator("[data-check]").click();
@@ -225,6 +227,18 @@ test("seven fixed full-body exercises, correct tools and preserved set settings"
     await expect(c.locator("[data-check]")).toHaveText("SET 1/3");
   }
   for (const i of [0, 6]) await expect(card(page, i).locator(".weight-chip.active")).toHaveText("32 KG");
+  for (const i of [1, 2, 3, 4, 5]) await expect(card(page, i).getByLabel("Βάρος (kg)")).toHaveValue(`${i + 5},5`);
+  await mode(page, "arnold");
+  await expect(page.getByLabel("Βάρος (kg)")).toHaveCount(5);
+  await expect(card(page, 1).getByLabel("Βάρος (kg)")).toHaveValue("8");
+  await mode(page, "arnoldOneBell");
+  await expect(page.getByLabel("Βάρος (kg)")).toHaveCount(5);
+  const input = card(page, 0).getByLabel("Βάρος (kg)");
+  await input.fill("12.5");
+  await card(page, 0).getByRole("button", { name: "ΟΚ" }).click();
+  await expect(input).toHaveValue("12,5");
+  await page.reload();
+  await expect(input).toHaveValue("12,5");
 });
 
 test("wall and stretching have no alternatives or weights, every exercise completes with its own set count", async ({ page }) => {

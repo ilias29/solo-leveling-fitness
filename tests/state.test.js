@@ -44,12 +44,18 @@ test("reps and time are clamped (reps 1-50, time 1-180)", () => {
   S.changeValue(stretch, t, 0, 500); assert.equal(S.value(stretch, t, 0), 180);
 });
 
-test("weight is limited to 8 / 16 / 32 kg", () => {
+test("weight accepts exact kilograms and rejects invalid input without losing the saved value", () => {
   const s = fresh().sessions.kb;
   assert.equal(S.weight(s, 0), 8);
-  for (const w of [8, 16, 32]) { S.changeWeight(s, 0, w); assert.equal(S.weight(s, 0), w); }
-  S.changeWeight(s, 0, 20); assert.equal(S.weight(s, 0), 16);
-  S.changeWeight(s, 0, 30); assert.equal(S.weight(s, 0), 32);
+  for (const w of [8, 16, 32, 20, 0, "7,5", "12.25"]) {
+    assert.equal(S.changeWeight(s, 0, w), true);
+    assert.equal(S.weight(s, 0), Number(String(w).replace(",", ".")));
+  }
+  for (const invalid of ["", "8kg", "2,5.3", -1, null, Infinity]) {
+    assert.equal(S.changeWeight(s, 0, invalid), false);
+    assert.equal(S.weight(s, 0), 12.25);
+  }
+  assert.equal(S.weight(s, 1), 8);
 });
 
 test("same day keeps progress, next day resets it", () => {
