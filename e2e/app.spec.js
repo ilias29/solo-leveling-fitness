@@ -502,7 +502,9 @@ test("sticky program menu respects system insets and short screens can scroll", 
   await open(page, "2026-10-17", {});
   await page.evaluate(() => {
     document.documentElement.style.setProperty("--safe-top", "30px");
-    window.scrollTo(0, 600);
+    // The coach makes the content above the menu taller. Scroll past the actual menu position.
+    const menu = document.querySelector(".modebar");
+    window.scrollTo(0, window.scrollY + menu.getBoundingClientRect().top + 150);
   });
   const menu = page.locator(".modebar");
   await expect.poll(async () => (await menu.boundingBox()).y).toBe(30);
