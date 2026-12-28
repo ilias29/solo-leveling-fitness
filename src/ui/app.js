@@ -10,6 +10,7 @@ import { buildExport, parseImport, summarize } from "../backup/backup.js";
 import { isNative as nativePlatform, restoreFromNative, mirrorToNative, shareText } from "../storage/native.js";
 import { recordSets, finishWorkout } from "../logic/workout-history.js";
 import { initHistory, initCountdown, SIDE_LABELS } from "./workout-tools.js";
+import { initCoach } from "./coach.js";
 import { initHealthConnect } from "./health-connect.js";
 
 initHealthConnect();
@@ -25,6 +26,7 @@ const startCountdown=initCountdown(document.getElementById("workoutCountdown"));
 const restInput=document.getElementById("restSeconds");
 restInput.onchange=()=>{state.restSeconds=S.restDuration(restInput.value);save();render()};
 const allowedWeights=S.ALLOWED_WEIGHTS,allowedSets=S.ALLOWED_SETS;
+const coach=initCoach({getState:()=>state,workouts,save,render,openMode:mode=>{state.activeMode=mode;save();notice("");render()}});
 
 function save(){if(!saveState(store,state))notice("ΣΦΑΛΜΑ ΑΠΟΘΗΚΕΥΣΗΣ");mirrorToNative(JSON.stringify(state))}
 function notice(t){document.getElementById("notice").textContent=t}
@@ -188,9 +190,11 @@ function render(){
   '<div class="set-picker"><span>ΦΟΡΕΣ</span>'+allowedSets.map(x=>'<button class="set-chip '+(x===sc?'active':'')+'" data-sets="'+i+'" data-value="'+x+'">'+x+'</button>').join("")+'</div>'+setControls(e,s,i,sc,sp)+
   '</div>'+
   (state.activeMode==='wall'?'<div class="mapTitle">MUSCLE MAP</div><div class="mapWrap"><div class="legend"><b>Πράσινο</b> = τι δουλεύει περισσότερο</div>'+muscleMap(e.targets)+'</div>':'')+
-  '<div class="details"><div><b>Εκτέλεση:</b> '+e.cue+'</div><div><b>Να νιώθεις:</b> '+e.feel+'</div><div><b>Κύριο λάθος:</b> '+e.mistake+'</div></div>';
+  '<div class="details"><div><b>Εκτέλεση:</b> '+e.cue+'</div><div><b>Να νιώθεις:</b> '+e.feel+'</div><div><b>Κύριο λάθος:</b> '+e.mistake+'</div></div>'+
+  (s.done.includes(i)?'<button type="button" class="backup-btn" data-coach-next>Coach · επόμενο βήμα</button>':'');
   list.appendChild(d)
  });
+ document.querySelectorAll("[data-coach-next]").forEach(b=>b.onclick=()=>coach.goNext());
  document.querySelectorAll("[data-check]").forEach(b=>b.onclick=()=>advanceSet(+b.dataset.check));
  document.querySelectorAll("[data-side-set]").forEach(b=>b.onclick=()=>advanceSet(+b.dataset.sideSet,b.dataset.side));
  document.querySelectorAll("[data-exercise-timer]").forEach(b=>b.onclick=()=>{const i=+b.dataset.exerciseTimer;startCountdown(item(i).name,val(i))});
@@ -214,6 +218,7 @@ function render(){
  const hp=document.getElementById("hpText"),bar=document.getElementById("hpbar"),st=document.getElementById("streakText"),note=document.getElementById("hpNote");
  if(hp)hp.textContent=state.hp;if(bar)bar.style.width=state.hp+"%";if(st)st.textContent=currentStreak(state.questDays,today);
  if(note){const last=latestWorkoutDay(state.questDays);note.textContent=last?"Τελευταία προπόνηση: "+last+" · στις 7 ημέρες αδράνειας χάνεις 10 HP":"Αν περάσουν 7 ημέρες χωρίς ολοκληρωμένο quest, χάνεις 10 HP."}
+ coach.render();
 }
 document.querySelectorAll("[data-mode], [data-arnold-version]").forEach(b=>b.onclick=()=>{state.activeMode=b.dataset.arnoldVersion ?? b.dataset.mode;save();notice("");render()});
 document.getElementById("complete").onclick=()=>{

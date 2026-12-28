@@ -1,0 +1,51 @@
+import {test,expect} from "@playwright/test";
+import {v218WithHistory} from "../tests/fixtures.js";
+const date=new Date("2026-12-28T10:00:00");
+const stored=page=>page.evaluate(()=>JSON.parse(localStorage.getItem("soloState")));
+test.beforeEach(async({page})=>{
+ await page.clock.setFixedTime(date);
+ await page.goto("/");
+ await expect(page.locator("#coachHeading")).toHaveText("SYSTEM COACH");
+});
+test("coach check-in, all alternatives, resume and persistence at both screen sizes",async({page})=>{
+ await page.locator("#coachReadiness").selectOption("ready");
+ await page.locator("#coachMinutes").selectOption("40");
+ await expect(page.locator("#coachName")).toHaveText("Arnold Basic 5");
+ await page.getByText("Όλα τα προγράμματα και οι εναλλακτικές").click();
+ await expect(page.locator("[data-coach-mode]")).toHaveCount(5);
+ await page.locator("#coachEquipment").selectOption("bell");
+ await expect(page.locator("#coachName")).toHaveText("Arnold One-Bell");
+ await expect(page.locator('[data-coach-mode="kb"]')).toBeDisabled();
+ await page.locator("#coachStart").click();
+ await expect(page.locator("#questTitle")).toHaveText("ARNOLD · ONE-BELL");
+ await expect(page.locator("#coachStepTitle")).toContainText("Kettlebell Swing");
+ await page.locator('[data-check="0"]').click();
+ expect((await stored(page)).sessions.arnoldOneBell.setProgress[0]).toBe(1);
+ await page.reload();
+ await expect(page.locator("#coachEquipment")).toHaveValue("bell");
+ await expect(page.locator("#coachDose")).toContainText("1/3");
+ await expect(page.locator("#coachName")).toHaveText("Arnold One-Bell");
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
+test("existing state upgrades and pain prevents coach from proposing load",async({page})=>{
+ await page.evaluate(s=>localStorage.setItem("soloState",JSON.stringify(s)),v218WithHistory);
+ await page.reload();
+ expect((await stored(page)).workoutHistory).toEqual(v218WithHistory.workoutHistory);
+ expect((await stored(page)).xp).toBe(350);
+ await page.locator("#coachReadiness").selectOption("pain");
+ await expect(page.locator("#coachName")).toHaveText("Παύση για σήμερα");
+ await expect(page.locator("#coachStart")).toBeHidden();
+ await expect(page.locator("#coachApply")).toBeHidden();
+ expect((await stored(page)).sessions.arnold.setProgress[0]).toBe(1);
+});
+test("complete workout can be rated and persisted without changing XP",async({page})=>{
+ await page.locator("#coachReadiness").selectOption("ready");
+ await page.locator('[data-mode="stretch"]').click();
+ for(let i=0;i<7;i++) await page.locator('[data-check="'+i+'"]').click();
+ await page.locator("#complete").click();
+ await page.locator("#coachRateLatest").click();
+ await page.locator("#coachRating").selectOption("easy");
+ await expect(page.locator("#coachRatingStatus")).toContainText("Αποθηκεύτηκε");
+ const s=await stored(page);expect(s.xp).toBe(15);expect(s.coach.feedback[s.workoutHistory[0].id]).toBe("easy");
+ await page.reload();await expect(page.locator("#coachRating")).toHaveValue("easy");
+});

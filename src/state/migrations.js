@@ -1,7 +1,7 @@
 import { MAX_HP } from "../logic/hp.js";
 import { isDayKey } from "../logic/dates.js";
 
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 // Workout days that must always remain in the history.
 export const SEED_DAYS = ["2026-10-14", "2026-10-15", "2026-10-16"];
@@ -48,6 +48,10 @@ const steps = {
   3(state) {
     state.workoutHistory = Array.isArray(state.workoutHistory) ? state.workoutHistory : [];
     state.restSeconds ??= 60;
+  },
+  // v3 -> v4: local coach check-in, feedback and explicit progression approvals.
+  4(state) {
+    if (!isObj(state.coach)) state.coach = { checkIn: {}, feedback: {}, applied: {} };
   }
 };
 

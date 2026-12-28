@@ -49,6 +49,7 @@ public class ReleaseUpgradeTest {
                     click("[data-side-set='2'][data-side='left']");
                     verifySetHistory();
                     verifyOfflineTimer();
+                    verifyCoach();
                     assertDumbbellWeight();
                     awaitNativeMirror();
                     // Finish instrumentation only after WebView has had time to flush its
@@ -59,6 +60,7 @@ public class ReleaseUpgradeTest {
                     assertSavedProgress(3);
                     assertDumbbellWeight();
                     verifySetHistory();
+                    assertCoachPersisted();
                     break;
                 case "health":
                     assertSavedProgress(3);
@@ -74,20 +76,48 @@ public class ReleaseUpgradeTest {
 
     private void verifySetHistory() throws Exception {
         evaluate("document.getElementById('workoutHistory').open = true");
-        waitFor("document.querySelectorAll('#historyList time').length === 2");
+        waitFor("document.querySelectorAll('#historyList time').length >= 2");
         assertEquals("true", evaluate("""
             (() => {
               const saved = JSON.parse(localStorage.getItem('soloState'));
-              const entry = saved.workoutHistory[0];
-              return saved.workoutHistory.length === 1 && entry.mode === 'arnold' &&
+              const entry = saved.workoutHistory.find(e => e.id === saved.sessions.arnold.historyId);
+              const before = JSON.parse(localStorage.getItem('releaseTestHistoryBaseline'));
+              const last = entry.sets.slice(-2);
+              return saved.workoutHistory.length === before.length && entry.mode === 'arnold' &&
+                before.every(old => {
+                  const current = saved.workoutHistory.find(e => e.id === old.id);
+                  return current && current.completedAt === old.completedAt &&
+                    JSON.stringify(current.sets.slice(0, old.sets.length)) === JSON.stringify(old.sets);
+                }) &&
                 entry.day === saved.sessionDate &&
-                entry.sets[0].number === 3 && entry.sets[0].kg === 32 &&
-                entry.sets[0].amount === 11 && entry.sets[1].side === 'left' &&
+                last[0].number === 3 && last[0].kg === 32 &&
+                last[0].amount === 11 && last[1].side === 'left' &&
                 saved.sessions.arnold.sideProgress[2].left === 1 &&
                 saved.sessions.arnold.sideProgress[2].right === 0 &&
                 entry.sets.every(set => /^\\d{2}:\\d{2}:\\d{2}$/.test(set.clock) &&
                   Number.isFinite(Date.parse(set.timestamp)));
             })()
+            """));
+    }
+
+    private void verifyCoach() throws Exception {
+        evaluate("""
+            const select = document.getElementById('coachReadiness');
+            select.value = 'tired';
+            select.dispatchEvent(new Event('change'));
+            """);
+        assertEquals("true", evaluate("""
+            document.getElementById('coachName').textContent === 'Stretching' &&
+              document.querySelectorAll('[data-coach-mode]').length === 5 &&
+              document.querySelector('[data-coach-mode="kb"]').disabled
+            """));
+        assertCoachPersisted();
+    }
+
+    private void assertCoachPersisted() throws Exception {
+        assertEquals("true", evaluate("""
+            JSON.parse(localStorage.getItem('soloState')).coach.checkIn.readiness === 'tired' &&
+                document.getElementById('coachReadiness').value === 'tired'
             """));
     }
 
@@ -148,6 +178,7 @@ public class ReleaseUpgradeTest {
         click(FIRST_SET);
         click(FIRST_SET);
         assertSavedProgress(2);
+        evaluate("localStorage.setItem('releaseTestHistoryBaseline', JSON.stringify(JSON.parse(localStorage.getItem('soloState')).workoutHistory))");
         awaitNativeMirror();
         // Preserve the seed writes across the instrumentation process shutdown.
         Thread.sleep(7000);

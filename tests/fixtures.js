@@ -53,3 +53,11 @@ export const v217Workout = {
   questDays: ["2026-10-16"], lastXpDate: { arnold: "2026-10-16" },
   sessions: { arnoldOneBell: { values: { 2: 9 }, weights: { 2: 12.5 }, sets: { 2: 3 }, setProgress: { 2: 1 } } }
 };
+
+export const v218WithHistory = {
+  schemaVersion: 3, xp: 350, activeMode: "arnold", sessionDate: "2026-12-28",
+  hp: 100, questDays: ["2026-12-25"], lastXpDate: { arnold: "2026-12-25" },
+  restSeconds: 75,
+  sessions: { arnold: { values: {0: 12}, weights: {0: 8}, sets: {0: 2}, setProgress: {0:1}, historyId:"unfinished" } },
+  workoutHistory: [{id:"unfinished",mode:"arnold",day:"2026-12-28",sets:[{exercise:"Goblet Squat",side:null,number:1,amount:12,unit:"επαν.",kg:8,timestamp:"2026-12-28T10:00:00.000Z",clock:"12:00:00"}]}]
+};

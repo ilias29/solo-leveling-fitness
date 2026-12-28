@@ -67,7 +67,7 @@ test("old soloState from current main is migrated with every setting intact", as
   await expect(card(page, 6).locator(".weight-chip.active")).toHaveText("32 KG");
   await expect(card(page, 6).locator("[data-check]")).toHaveText("SET 2/3");
   const s = await stored(page);
-  expect(s.schemaVersion).toBe(3);
+  expect(s.schemaVersion).toBe(4);
   expect(s.xp).toBe(650);
   expect(s.questDays).toEqual(["2026-10-14", "2026-10-15", "2026-10-16"]);
   const backup = await page.evaluate(() => localStorage.getItem("soloState.backup.v0"));

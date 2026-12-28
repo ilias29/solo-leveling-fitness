@@ -17,6 +17,8 @@ test("PWA: manifest valid, service worker caches app, works offline", async ({ p
 
   await context.setOffline(true);
   await page.reload();
+  await page.locator("#coachReadiness").selectOption("tired");
+  await expect(page.locator("#coachName")).toHaveText("Stretching");
   await expect(page.locator("#list .exercise")).toHaveCount(7);
   for (const [mode, workout] of Object.entries(workouts)) {
     if (mode === "arnoldOneBell") await page.click('[data-mode="arnold"]');
